@@ -1,0 +1,31 @@
+name: PictureDuplicates
+options:
+  bundleIdPrefix: com.paulocastillo81
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "15"
+
+targets:
+  PictureDuplicates:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: PictureDuplicates
+    info:
+      path: PictureDuplicates/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.paulocastillo81.PictureDuplicates
+        SWIFT_VERSION: "5.9"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        DEVELOPMENT_TEAM: ""          # fill in your Apple Developer Team ID
+        CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - framework: Photos.framework
+        weak: false
+      - framework: MediaPlayer.framework
+        weak: false
+      - framework: AVKit.framework
+        weak: false
