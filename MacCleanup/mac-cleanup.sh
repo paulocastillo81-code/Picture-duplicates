@@ -38,7 +38,7 @@ if [[ "$(uname)" != "Darwin" ]]; then
   exit 1
 fi
 
-BOLD=$'\033[1m'; DIM=$'\033[2m'; GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RED=$'\033[31m'; RESET=$'\033[0m'
+BOLD=$'\033[1m'; DIM=$'\033[2m'; GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RESET=$'\033[0m'
 
 LOG_DIR="$HOME/Library/Logs/MacCleanup"
 mkdir -p "$LOG_DIR"
