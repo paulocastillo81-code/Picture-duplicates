@@ -23,9 +23,9 @@ targets:
         DEVELOPMENT_TEAM: ""          # fill in your Apple Developer Team ID
         CODE_SIGN_STYLE: Automatic
     dependencies:
-      - framework: Photos.framework
+      - sdk: Photos.framework
         weak: false
-      - framework: MediaPlayer.framework
+      - sdk: MediaPlayer.framework
         weak: false
-      - framework: AVKit.framework
+      - sdk: AVKit.framework
         weak: false

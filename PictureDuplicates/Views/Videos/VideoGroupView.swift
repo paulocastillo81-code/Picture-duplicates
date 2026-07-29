@@ -1,5 +1,6 @@
 import SwiftUI
 import AVKit
+import Photos
 
 struct VideoGroupView: View {
     let group: DuplicateGroup<VideoItem>
