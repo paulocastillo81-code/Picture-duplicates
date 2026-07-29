@@ -79,3 +79,9 @@ PictureDuplicates/
 
 - **Music deletion**: Apple's MediaPlayer framework does not allow apps to delete tracks. The app identifies duplicates and instructs you to remove extras via the Music app or Finder/iTunes on a Mac.
 - **iCloud photos**: Scans local metadata only; iCloud-only assets show a placeholder until downloaded.
+
+## MacCleanup
+
+Looking for a Mac (not iPhone) system check & cleanup tool? See [`MacCleanup/`](MacCleanup/) —
+a one-click script that reports on disk/memory/battery health and clears Trash, caches,
+old logs, and stale installers.
