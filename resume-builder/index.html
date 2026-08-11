@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume Builder</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-mark">R</span>
+      <span class="brand-name">Resume Builder</span>
+    </div>
+    <div class="topbar-actions">
+      <label class="btn btn-ghost" for="import-file">Import JSON</label>
+      <input type="file" id="import-file" accept="application/json" hidden />
+      <button class="btn btn-ghost" id="export-json-btn">Export JSON</button>
+      <button class="btn btn-primary" id="download-pdf-btn">Download PDF</button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <!-- Step navigation -->
+    <nav class="step-nav" id="step-nav" aria-label="Resume sections">
+      <button class="step-btn active" data-step="personal">
+        <span class="step-num">1</span> Personal Info
+      </button>
+      <button class="step-btn" data-step="summary">
+        <span class="step-num">2</span> Summary
+      </button>
+      <button class="step-btn" data-step="experience">
+        <span class="step-num">3</span> Experience
+      </button>
+      <button class="step-btn" data-step="education">
+        <span class="step-num">4</span> Education
+      </button>
+      <button class="step-btn" data-step="skills">
+        <span class="step-num">5</span> Skills
+      </button>
+      <button class="step-btn" data-step="projects">
+        <span class="step-num">6</span> Projects
+      </button>
+      <button class="step-btn" data-step="extras">
+        <span class="step-num">7</span> Certifications &amp; Languages
+      </button>
+      <button class="step-btn" data-step="design">
+        <span class="step-num">8</span> Design &amp; Finish
+      </button>
+    </nav>
+
+    <!-- Form panel -->
+    <main class="form-panel">
+      <!-- Step 1: Personal Info -->
+      <section class="step-section active" id="section-personal">
+        <h2>Personal Info</h2>
+        <p class="step-hint">Tell us who you are and how employers can reach you.</p>
+        <div class="field-grid">
+          <div class="field">
+            <label for="fullName">Full Name</label>
+            <input type="text" id="fullName" placeholder="Jordan Rivera" />
+          </div>
+          <div class="field">
+            <label for="jobTitle">Desired Job Title</label>
+            <input type="text" id="jobTitle" placeholder="Senior Product Designer" />
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input type="email" id="email" placeholder="jordan@email.com" />
+          </div>
+          <div class="field">
+            <label for="phone">Phone</label>
+            <input type="tel" id="phone" placeholder="(555) 123-4567" />
+          </div>
+          <div class="field">
+            <label for="location">Location</label>
+            <input type="text" id="location" placeholder="Austin, TX" />
+          </div>
+          <div class="field">
+            <label for="website">Website / Portfolio</label>
+            <input type="text" id="website" placeholder="jordanrivera.com" />
+          </div>
+          <div class="field">
+            <label for="linkedin">LinkedIn</label>
+            <input type="text" id="linkedin" placeholder="linkedin.com/in/jordanrivera" />
+          </div>
+          <div class="field">
+            <label for="photoUrl">Photo URL (optional)</label>
+            <input type="text" id="photoUrl" placeholder="https://..." />
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 2: Summary -->
+      <section class="step-section" id="section-summary">
+        <h2>Professional Summary</h2>
+        <p class="step-hint">A short pitch (2-4 sentences) highlighting your experience and strengths.</p>
+        <div class="field">
+          <textarea id="summaryText" rows="7" placeholder="Results-driven product designer with 6+ years of experience leading cross-functional teams to ship consumer-facing products used by millions..."></textarea>
+        </div>
+      </section>
+
+      <!-- Step 3: Experience -->
+      <section class="step-section" id="section-experience">
+        <h2>Work Experience</h2>
+        <p class="step-hint">List your most recent role first.</p>
+        <div id="experience-list" class="entry-list"></div>
+        <button class="btn btn-add" id="add-experience-btn">+ Add Experience</button>
+      </section>
+
+      <!-- Step 4: Education -->
+      <section class="step-section" id="section-education">
+        <h2>Education</h2>
+        <div id="education-list" class="entry-list"></div>
+        <button class="btn btn-add" id="add-education-btn">+ Add Education</button>
+      </section>
+
+      <!-- Step 5: Skills -->
+      <section class="step-section" id="section-skills">
+        <h2>Skills</h2>
+        <p class="step-hint">Press Enter or comma to add a skill.</p>
+        <div class="tag-input-wrap">
+          <div class="tag-list" id="skills-tag-list"></div>
+          <input type="text" id="skills-input" placeholder="Type a skill and press Enter" />
+        </div>
+      </section>
+
+      <!-- Step 6: Projects -->
+      <section class="step-section" id="section-projects">
+        <h2>Projects</h2>
+        <div id="projects-list" class="entry-list"></div>
+        <button class="btn btn-add" id="add-project-btn">+ Add Project</button>
+      </section>
+
+      <!-- Step 7: Certifications & Languages -->
+      <section class="step-section" id="section-extras">
+        <h2>Certifications</h2>
+        <div id="certifications-list" class="entry-list"></div>
+        <button class="btn btn-add" id="add-certification-btn">+ Add Certification</button>
+
+        <h2 class="mt">Languages</h2>
+        <div id="languages-list" class="entry-list"></div>
+        <button class="btn btn-add" id="add-language-btn">+ Add Language</button>
+      </section>
+
+      <!-- Step 8: Design & Finish -->
+      <section class="step-section" id="section-design">
+        <h2>Design &amp; Finish</h2>
+        <p class="step-hint">Pick a template, accent color and font, then download your resume.</p>
+
+        <h3>Template</h3>
+        <div class="template-options" id="template-options">
+          <button class="template-swatch active" data-template="modern">Modern</button>
+          <button class="template-swatch" data-template="classic">Classic</button>
+          <button class="template-swatch" data-template="minimal">Minimal</button>
+        </div>
+
+        <h3>Accent Color</h3>
+        <div class="color-options" id="color-options">
+          <button class="color-swatch active" data-color="#2563eb" style="background:#2563eb"></button>
+          <button class="color-swatch" data-color="#0f766e" style="background:#0f766e"></button>
+          <button class="color-swatch" data-color="#b91c1c" style="background:#b91c1c"></button>
+          <button class="color-swatch" data-color="#7c3aed" style="background:#7c3aed"></button>
+          <button class="color-swatch" data-color="#c2410c" style="background:#c2410c"></button>
+          <button class="color-swatch" data-color="#111827" style="background:#111827"></button>
+        </div>
+
+        <h3>Font</h3>
+        <div class="field">
+          <select id="font-select">
+            <option value="'Inter', 'Helvetica Neue', Arial, sans-serif">Inter (Sans)</option>
+            <option value="'Georgia', 'Times New Roman', serif">Georgia (Serif)</option>
+            <option value="'Courier New', monospace">Courier (Mono)</option>
+          </select>
+        </div>
+
+        <div class="finish-actions">
+          <button class="btn btn-primary btn-lg" id="download-pdf-btn-2">Download PDF</button>
+          <button class="btn btn-ghost" id="reset-btn">Start Over</button>
+        </div>
+      </section>
+
+      <div class="step-footer">
+        <button class="btn btn-ghost" id="prev-step-btn">&larr; Back</button>
+        <button class="btn btn-primary" id="next-step-btn">Next &rarr;</button>
+      </div>
+    </main>
+
+    <!-- Live preview -->
+    <aside class="preview-panel">
+      <div class="preview-scale-wrap">
+        <div id="resume-preview" class="resume-page template-modern">
+          <!-- rendered by js/app.js -->
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
