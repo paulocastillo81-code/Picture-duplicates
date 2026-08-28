@@ -13,12 +13,26 @@
       <span class="brand-name">Resume Builder</span>
     </div>
     <div class="topbar-actions">
-      <label class="btn btn-ghost" for="import-file">Import JSON</label>
-      <input type="file" id="import-file" accept="application/json" hidden />
+      <button class="btn btn-ghost" id="import-json-btn">Import JSON</button>
       <button class="btn btn-ghost" id="export-json-btn">Export JSON</button>
       <button class="btn btn-primary" id="download-pdf-btn">Download PDF</button>
     </div>
   </header>
+
+  <div class="import-panel" id="import-panel">
+    <div class="import-panel-head">
+      <strong>Import résumé JSON</strong>
+      <button class="btn-icon" id="import-panel-close" title="Close">✕</button>
+    </div>
+    <label class="btn btn-ghost import-file-btn" for="import-file">Choose a file&hellip;</label>
+    <input type="file" id="import-file" accept="application/json" hidden />
+    <div class="import-panel-divider">or paste it below</div>
+    <textarea id="import-paste" rows="6" placeholder='{ "personal": { "fullName": "..." }, ... }'></textarea>
+    <div class="import-panel-actions">
+      <button class="btn btn-ghost" id="import-panel-cancel">Cancel</button>
+      <button class="btn btn-primary" id="import-paste-btn">Load pasted JSON</button>
+    </div>
+  </div>
 
   <div class="app-shell">
     <!-- Step navigation -->

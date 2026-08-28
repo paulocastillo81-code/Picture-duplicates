@@ -57,6 +57,44 @@ button, input, textarea, select {
 }
 .topbar-actions { display: flex; gap: 8px; align-items: center; }
 
+/* Import dropdown panel: a file picker for normal browser use, plus a
+   paste-JSON fallback that works even where a native file dialog can't
+   be triggered (e.g. inside a sandboxed embed). */
+.import-panel {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  position: absolute;
+  top: 56px;
+  right: 24px;
+  width: 320px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 14px;
+  z-index: 30;
+}
+.import-panel.open { display: flex; }
+.import-panel-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+.import-file-btn { width: 100%; justify-content: center; }
+.import-panel-divider {
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  position: relative;
+}
+.import-panel textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-size: 12.5px;
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  resize: vertical;
+}
+.import-panel-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
 .btn {
   border: 1px solid var(--border);
   background: var(--panel-bg);

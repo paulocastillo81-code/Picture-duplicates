@@ -680,46 +680,105 @@ function certificationItem(x) {
 
 /* ============================== TOP-LEVEL ACTIONS ============================== */
 
-function initTopActions() {
-  const printFn = () => window.print();
-  document.getElementById('download-pdf-btn').addEventListener('click', printFn);
-  document.getElementById('download-pdf-btn-2').addEventListener('click', printFn);
+// When this page runs inside a claude.ai artifact frame, `window.claude`
+// offers a `downloads` capability that routes a save through the viewer's
+// own confirmation UI. A plain `<a download>` blob link is silently inert
+// in that sandbox, so prefer the capability when it's there and fall back
+// to the classic blob-link approach for a normal browser tab (e.g. this
+// app opened directly, or served from GitHub Pages).
+let downloadsCap = null;
+if (window.claude && typeof window.claude.use === 'function') {
+  window.claude.use('downloads').then((cap) => { downloadsCap = cap; }).catch(() => {});
+}
 
-  document.getElementById('export-json-btn').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const name = (state.personal.fullName || 'resume').trim().replace(/\s+/g, '-').toLowerCase();
-    a.href = url;
-    a.download = `${name || 'resume'}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+async function exportResumeJSON() {
+  const jsonStr = JSON.stringify(state, null, 2);
+  const name = (state.personal.fullName || 'resume').trim().replace(/\s+/g, '-').toLowerCase();
+  const filename = `${name || 'resume'}.json`;
+
+  if (downloadsCap) {
+    try {
+      await downloadsCap.save({ filename, data: jsonStr });
+      return;
+    } catch (err) {
+      if (err && err.code === 'declined') return; // viewer said no — don't fall back
+      // any other error (e.g. capability unavailable): fall through below
+    }
+  }
+
+  const blob = new Blob([jsonStr], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function applyImportedJSON(text) {
+  try {
+    const parsed = JSON.parse(text);
+    state = Object.assign(defaultState(), parsed, {
+      personal: Object.assign(defaultState().personal, parsed.personal),
+      design: Object.assign(defaultState().design, parsed.design)
+    });
+    saveState();
+    bootstrapFormFromState();
+    renderAll();
+    closeImportPanel();
+    alert('Resume imported successfully.');
+  } catch (err) {
+    alert('That does not look like a valid resume JSON export. Check the file or pasted text and try again.');
+  }
+}
+
+function openImportPanel() {
+  document.getElementById('import-panel').classList.add('open');
+  document.getElementById('import-paste').focus();
+}
+
+function closeImportPanel() {
+  document.getElementById('import-panel').classList.remove('open');
+  document.getElementById('import-paste').value = '';
+}
+
+function initImportExport() {
+  document.getElementById('export-json-btn').addEventListener('click', exportResumeJSON);
+
+  const panel = document.getElementById('import-panel');
+  document.getElementById('import-json-btn').addEventListener('click', () => {
+    panel.classList.contains('open') ? closeImportPanel() : openImportPanel();
   });
+  document.getElementById('import-panel-close').addEventListener('click', closeImportPanel);
+  document.getElementById('import-panel-cancel').addEventListener('click', closeImportPanel);
 
+  // Native file picker — works in a normal browser tab. Kept for anyone
+  // running the app outside a sandboxed embed.
   document.getElementById('import-file').addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(reader.result);
-        state = Object.assign(defaultState(), parsed, {
-          personal: Object.assign(defaultState().personal, parsed.personal),
-          design: Object.assign(defaultState().design, parsed.design)
-        });
-        saveState();
-        bootstrapFormFromState();
-        renderAll();
-        alert('Resume imported successfully.');
-      } catch (err) {
-        alert('That file could not be read as a resume JSON export.');
-      }
-      e.target.value = '';
-    };
+    reader.onload = () => applyImportedJSON(reader.result);
     reader.readAsText(file);
+    e.target.value = '';
   });
+
+  // Paste fallback — has no dependency on a native file dialog, so it
+  // works even where one is unavailable (e.g. a sandboxed embed).
+  document.getElementById('import-paste-btn').addEventListener('click', () => {
+    const text = document.getElementById('import-paste').value;
+    if (!text.trim()) { alert('Paste your resume JSON first.'); return; }
+    applyImportedJSON(text);
+  });
+}
+
+function initTopActions() {
+  const printFn = () => window.print();
+  document.getElementById('download-pdf-btn').addEventListener('click', printFn);
+  document.getElementById('download-pdf-btn-2').addEventListener('click', printFn);
+  initImportExport();
 
   document.getElementById('reset-btn').addEventListener('click', () => {
     if (!confirm('This clears everything and starts a fresh resume. Continue?')) return;
