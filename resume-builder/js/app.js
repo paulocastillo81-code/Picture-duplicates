@@ -112,6 +112,207 @@ function escapeHtml(str) {
   }[c]));
 }
 
+/* ==========================================================================
+   RESUME FILE IMPORT — text extraction (PDF/DOCX) + a heuristic parser.
+   This is best-effort: real-world resumes vary too much to parse perfectly,
+   so the goal is a solid head start the user reviews and corrects, not a
+   guaranteed-exact result. Verified against generated PDF/DOCX fixtures
+   using the same pdf.js/mammoth versions loaded in index.html.
+   ========================================================================== */
+
+const SECTION_PATTERNS = [
+  { key: 'summary', re: /^(summary|profile|objective|professional summary)\s*:?$/i },
+  { key: 'experience', re: /^(experience|work experience|employment|professional experience|work history)\s*:?$/i },
+  { key: 'education', re: /^(education|academic background)\s*:?$/i },
+  { key: 'skills', re: /^(skills|technical skills|core competencies)\s*:?$/i },
+  { key: 'projects', re: /^(projects|personal projects)\s*:?$/i },
+  { key: 'certifications', re: /^(certifications?|licenses?( ?& ?certifications)?)\s*:?$/i },
+  { key: 'languages', re: /^(languages)\s*:?$/i }
+];
+const EMAIL_RE = /[\w.+-]+@[\w-]+\.[a-zA-Z]{2,}/;
+const PHONE_RE = /(\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
+const LINKEDIN_RE = /linkedin\.com\/[^\s,;|]+/i;
+const URL_RE = /https?:\/\/[^\s,;|]+|(?:^|\s)(www\.[^\s,;|]+)/i;
+const LOCATION_RE = /\b([A-Z][A-Za-z.'-]+(?:\s[A-Z][A-Za-z.'-]+)*),\s*([A-Z]{2})\b/;
+const BULLET_RE = /^[•*\-‣◦]\s*/;
+const MONTH_PART = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s*";
+const DATE_RANGE_RE = new RegExp(
+  `(${MONTH_PART}\\d{4}|\\d{1,2}\\/\\d{4}|\\d{4})\\s*(?:-|–|—|to)\\s*(${MONTH_PART}\\d{4}|\\d{1,2}\\/\\d{4}|\\d{4}|present|current)`,
+  'i'
+);
+const DEGREE_RE = /\b(b\.?a\.?|b\.?s\.?|b\.?eng\.?|bachelor'?s?|m\.?a\.?|m\.?s\.?|mba|m\.?eng\.?|master'?s?|ph\.?d\.?|associate'?s?|diploma)\b/i;
+
+function splitResumeSections(text) {
+  const lines = text.split(/\r?\n/).map((l) => l.trim());
+  const sections = { header: [] };
+  let current = 'header';
+  lines.forEach((line) => {
+    if (!line) { sections[current].push(''); return; }
+    const hit = SECTION_PATTERNS.find((p) => p.re.test(line));
+    if (hit) { current = hit.key; sections[current] = sections[current] || []; return; }
+    sections[current] = sections[current] || [];
+    sections[current].push(line);
+  });
+  return sections;
+}
+
+function extractPersonalFromResumeText(headerLines) {
+  const nonEmpty = headerLines.filter(Boolean);
+  const personal = { fullName: '', jobTitle: '', email: '', phone: '', location: '', website: '', linkedin: '' };
+  const rest = [];
+  nonEmpty.forEach((line) => {
+    const email = line.match(EMAIL_RE);
+    const linkedin = line.match(LINKEDIN_RE);
+    const phone = line.match(PHONE_RE);
+    const url = line.match(URL_RE);
+    let matched = false;
+    if (email && !personal.email) { personal.email = email[0]; matched = true; }
+    if (linkedin && !personal.linkedin) { personal.linkedin = linkedin[0]; matched = true; }
+    if (phone && !personal.phone) { personal.phone = phone[0]; matched = true; }
+    if (url && !linkedin && !personal.website) { personal.website = (url[1] || url[0]).trim(); matched = true; }
+    if (!matched) rest.push(line);
+  });
+  if (rest[0]) personal.fullName = rest[0].replace(/[|,]+$/, '').trim();
+  if (rest[1] && rest[1].length < 70) personal.jobTitle = rest[1];
+  const locLine = nonEmpty.find((l) => LOCATION_RE.test(l));
+  if (locLine) { const m = locLine.match(LOCATION_RE); if (m) personal.location = m[0]; }
+  return personal;
+}
+
+function extractSummaryFromLines(lines) {
+  return lines.filter(Boolean).join(' ').slice(0, 800);
+}
+
+function extractSkillsFromLines(lines) {
+  const joined = lines.filter(Boolean).join(', ');
+  const out = [];
+  joined.split(/[,•·|;]+/).forEach((s) => {
+    const t = s.trim();
+    if (t && t.length < 40 && !out.includes(t)) out.push(t);
+  });
+  return out.slice(0, 40);
+}
+
+function splitByDateHeaders(lines) {
+  const entries = [];
+  let current = null;
+  lines.forEach((line) => {
+    if (!line) return;
+    const isBullet = BULLET_RE.test(line);
+    const hasDate = DATE_RANGE_RE.test(line);
+    if (!isBullet && (hasDate || !current)) {
+      current = { headerLines: [line], bullets: [] };
+      entries.push(current);
+    } else if (current) {
+      if (isBullet) current.bullets.push(line.replace(BULLET_RE, '').trim());
+      else current.headerLines.push(line);
+    }
+  });
+  return entries;
+}
+
+function buildExperienceEntryFromBlock(entry) {
+  const headerText = entry.headerLines.join(' ');
+  const dateMatch = headerText.match(DATE_RANGE_RE);
+  const dateStr = dateMatch ? dateMatch[0] : '';
+  const withoutDate = headerText.replace(DATE_RANGE_RE, '').replace(/[-–—|,]+\s*$/, '').trim();
+  let jobTitle = withoutDate;
+  let company = '';
+  const sepMatch = withoutDate.match(/^(.*?)\s*(?:,|\bat\b|\b@\b|\||—|–|-)\s*(.*)$/i);
+  if (sepMatch && sepMatch[1] && sepMatch[2]) { jobTitle = sepMatch[1].trim(); company = sepMatch[2].trim(); }
+  return {
+    id: uid(),
+    jobTitle,
+    company: dateStr ? `${company}${company ? ' ' : ''}(${dateStr})`.trim() : company,
+    location: '',
+    startDate: '',
+    endDate: '',
+    current: /present|current/i.test(dateStr),
+    bullets: entry.bullets.length ? entry.bullets : ['']
+  };
+}
+
+function buildEducationEntryFromBlock(entry) {
+  const headerText = entry.headerLines.join(' ');
+  const dateMatch = headerText.match(DATE_RANGE_RE);
+  const dateStr = dateMatch ? dateMatch[0] : '';
+  const withoutDate = headerText.replace(DATE_RANGE_RE, '').replace(/[-–—|,]+\s*$/, '').trim();
+  let school = withoutDate;
+  let degreeField = '';
+  const sepMatch = withoutDate.match(/^(.*?)\s*[,|]\s*(.*)$/);
+  if (sepMatch && DEGREE_RE.test(sepMatch[2] || '')) {
+    school = sepMatch[1].trim(); degreeField = sepMatch[2].trim();
+  } else if (DEGREE_RE.test(withoutDate)) {
+    const m = withoutDate.match(DEGREE_RE);
+    degreeField = withoutDate.slice(m.index).trim();
+    school = withoutDate.slice(0, m.index).trim();
+  }
+  return {
+    id: uid(),
+    school: dateStr ? `${school}${school ? ' ' : ''}(${dateStr})`.trim() : school,
+    degree: degreeField,
+    field: '',
+    location: '',
+    startDate: '',
+    endDate: '',
+    gpa: ''
+  };
+}
+
+/** Best-effort parse of freeform resume text into a state-shaped object. */
+function parseResumeText(text) {
+  const sections = splitResumeSections(text);
+  const personal = extractPersonalFromResumeText(sections.header || []);
+  const summary = sections.summary ? extractSummaryFromLines(sections.summary) : '';
+  const skills = sections.skills ? extractSkillsFromLines(sections.skills) : [];
+  const experience = sections.experience ? splitByDateHeaders(sections.experience).map(buildExperienceEntryFromBlock) : [];
+  const education = sections.education ? splitByDateHeaders(sections.education).map(buildEducationEntryFromBlock) : [];
+  return { personal, summary, skills, experience, education };
+}
+
+/* ---- File text extraction (PDF via pdf.js, DOCX via mammoth) ---- */
+
+function waitForGlobal(getter, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const start = Date.now();
+    (function check() {
+      const value = getter();
+      if (value) return resolve(value);
+      if (Date.now() - start > timeoutMs) return reject(new Error('library failed to load'));
+      setTimeout(check, 100);
+    })();
+  });
+}
+
+async function extractPdfText(arrayBuffer) {
+  const pdfjsLib = await waitForGlobal(() => window.pdfjsLib, 8000);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  let fullText = '';
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    let lastY = null;
+    let line = '';
+    const lines = [];
+    content.items.forEach((item) => {
+      const y = item.transform[5];
+      if (lastY !== null && Math.abs(y - lastY) > 2) { lines.push(line); line = item.str; }
+      else { line += (line ? ' ' : '') + item.str; }
+      lastY = y;
+    });
+    if (line) lines.push(line);
+    fullText += lines.join('\n') + '\n\n';
+  }
+  return fullText;
+}
+
+async function extractDocxText(arrayBuffer) {
+  const mammoth = await waitForGlobal(() => window.mammoth, 8000);
+  const result = await mammoth.extractRawText({ arrayBuffer });
+  return result.value;
+}
+
 /* ============================== STEP NAV ============================== */
 
 let currentStepIndex = 0;
@@ -734,6 +935,54 @@ function applyImportedJSON(text) {
   }
 }
 
+function applyParsedResume(parsed) {
+  const base = defaultState();
+  state = {
+    personal: Object.assign({}, base.personal, parsed.personal),
+    summary: parsed.summary || '',
+    experience: parsed.experience && parsed.experience.length ? parsed.experience : [],
+    education: parsed.education && parsed.education.length ? parsed.education : [],
+    skills: parsed.skills && parsed.skills.length ? parsed.skills : [],
+    projects: [],
+    certifications: [],
+    languages: [],
+    design: base.design
+  };
+  saveState();
+  bootstrapFormFromState();
+  renderAll();
+  closeImportPanel();
+  showStep('personal');
+  alert("We did our best to read your resume — please review each section (especially dates, which don't always parse cleanly) and adjust anything that looks off.");
+}
+
+async function handleResumeFileUpload(file) {
+  const name = file.name.toLowerCase();
+  try {
+    let text;
+    if (name.endsWith('.pdf')) {
+      text = await extractPdfText(await file.arrayBuffer());
+    } else if (name.endsWith('.docx')) {
+      text = await extractDocxText(await file.arrayBuffer());
+    } else if (name.endsWith('.doc')) {
+      alert("Legacy .doc files can't be read in the browser. Please re-save it as .docx or PDF, or open it, copy the text, and paste it below.");
+      openImportPanel();
+      return;
+    } else if (name.endsWith('.txt')) {
+      text = await file.text();
+    } else {
+      alert('Please upload a .pdf, .docx, or .txt file.');
+      return;
+    }
+    if (!text || !text.trim()) throw new Error('empty extraction');
+    applyParsedResume(parseResumeText(text));
+  } catch (err) {
+    alert("Couldn't read that file automatically. Please open it, copy the text, and paste it below instead.");
+    openImportPanel();
+    document.getElementById('import-paste').focus();
+  }
+}
+
 function openImportPanel() {
   document.getElementById('import-panel').classList.add('open');
   document.getElementById('import-paste').focus();
@@ -754,8 +1003,17 @@ function initImportExport() {
   document.getElementById('import-panel-close').addEventListener('click', closeImportPanel);
   document.getElementById('import-panel-cancel').addEventListener('click', closeImportPanel);
 
-  // Native file picker — works in a normal browser tab. Kept for anyone
-  // running the app outside a sandboxed embed.
+  // Resume file upload (PDF/DOCX) — extracts text, then runs the
+  // heuristic parser to fill in the form. Native file picker, so it works
+  // in a normal browser tab; see the paste fallback below for embeds
+  // where a native file dialog can't be triggered.
+  document.getElementById('import-resume-file').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (file) handleResumeFileUpload(file);
+  });
+
+  // JSON backup restore — native file picker.
   document.getElementById('import-file').addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -766,11 +1024,13 @@ function initImportExport() {
   });
 
   // Paste fallback — has no dependency on a native file dialog, so it
-  // works even where one is unavailable (e.g. a sandboxed embed).
+  // works even where one is unavailable (e.g. a sandboxed embed). Accepts
+  // either a JSON backup or plain resume text (auto-detected).
   document.getElementById('import-paste-btn').addEventListener('click', () => {
     const text = document.getElementById('import-paste').value;
-    if (!text.trim()) { alert('Paste your resume JSON first.'); return; }
-    applyImportedJSON(text);
+    if (!text.trim()) { alert('Paste your resume text (or a JSON backup) first.'); return; }
+    if (text.trim().startsWith('{')) applyImportedJSON(text);
+    else applyParsedResume(parseResumeText(text));
   });
 }
 

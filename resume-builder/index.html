@@ -13,7 +13,7 @@
       <span class="brand-name">Resume Builder</span>
     </div>
     <div class="topbar-actions">
-      <button class="btn btn-ghost" id="import-json-btn">Import JSON</button>
+      <button class="btn btn-ghost" id="import-json-btn">Import</button>
       <button class="btn btn-ghost" id="export-json-btn">Export JSON</button>
       <button class="btn btn-primary" id="download-pdf-btn">Download PDF</button>
     </div>
@@ -21,16 +21,24 @@
 
   <div class="import-panel" id="import-panel">
     <div class="import-panel-head">
-      <strong>Import résumé JSON</strong>
+      <strong>Import your resume</strong>
       <button class="btn-icon" id="import-panel-close" title="Close">✕</button>
     </div>
-    <label class="btn btn-ghost import-file-btn" for="import-file">Choose a file&hellip;</label>
+
+    <p class="import-panel-hint">Upload an existing resume and we'll try to fill in your info. Please review every section afterward — automatic parsing isn't perfect, especially dates.</p>
+    <label class="btn btn-primary import-file-btn" for="import-resume-file">Upload resume (PDF or DOCX)&hellip;</label>
+    <input type="file" id="import-resume-file" accept=".pdf,.docx,.doc,.txt" hidden />
+    <p class="import-panel-note">Legacy <code>.doc</code> files can't be read in the browser — save as .docx or PDF first, or paste the text below.</p>
+
+    <div class="import-panel-divider">or restore a JSON backup</div>
+    <label class="btn btn-ghost import-file-btn" for="import-file">Choose JSON file&hellip;</label>
     <input type="file" id="import-file" accept="application/json" hidden />
-    <div class="import-panel-divider">or paste it below</div>
-    <textarea id="import-paste" rows="6" placeholder='{ "personal": { "fullName": "..." }, ... }'></textarea>
+
+    <div class="import-panel-divider">or paste resume text or JSON below</div>
+    <textarea id="import-paste" rows="6" placeholder="Paste your resume text, or a JSON backup"></textarea>
     <div class="import-panel-actions">
       <button class="btn btn-ghost" id="import-panel-cancel">Cancel</button>
-      <button class="btn btn-primary" id="import-paste-btn">Load pasted JSON</button>
+      <button class="btn btn-primary" id="import-paste-btn">Load</button>
     </div>
   </div>
 
@@ -210,6 +218,11 @@
     </aside>
   </div>
 
+  <!-- Loaded on demand for résumé-file parsing (PDF/DOCX text extraction).
+       If either fails to load (offline, blocked CDN), the app falls back
+       to the "paste resume text" import path — see js/app.js. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
